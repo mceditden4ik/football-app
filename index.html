@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="fb-static" content="1">
-<meta name="build" content="v46.20">
+<meta name="build" content="v46.21">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Football Value</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2056,9 +2056,9 @@ html[data-fx="on"] .lit::after{opacity:0}
 /* 5. полноэкранный слой с mix-blend-mode перекомпоновывал весь экран на каждом кадре прокрутки */
 #noise{display:none}
 #tfx{position:fixed;inset:0;z-index:9999;pointer-events:none;overflow:hidden;contain:strict}
-#tfx i{position:absolute;left:0;top:0;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;opacity:0;will-change:transform,opacity;
-  background:radial-gradient(closest-side,color-mix(in srgb,var(--blue) 78%,#fff 10%) 0,color-mix(in srgb,var(--blue) 32%,transparent) 55%,transparent 100%)}
-html[data-fxl="off"] #tfx,html[data-anim="off"] #tfx,html[data-perf="low"] #tfx{display:none}
+#tfx i{position:absolute;left:0;top:0;width:220px;height:220px;margin:-110px 0 0 -110px;border-radius:50%;opacity:0;will-change:transform,opacity;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--blue) 85%,#fff 18%) 0,color-mix(in srgb,var(--blue) 45%,transparent) 45%,transparent 100%)}
+html[data-fxl="off"] #tfx,html[data-anim="off"] #tfx{display:none}
 /* 6. бейдж «есть перевес»: пульс box-shadow перерисовывался на каждом кадре у каждого бейджа — теперь статичное кольцо */
 .badge.bg-g.pulse{animation:none;box-shadow:0 0 0 3px rgba(52,211,153,.2)}
 /*/V40-CSS*/
@@ -2790,23 +2790,24 @@ const FX = (()=>{
   function applyAccent(){
     const a=accent(), r=document.documentElement.style; r.setProperty("--blue",a);
   }
-  /* v46.20: свет под пальцем со следом — ОДИН эффект на все касания.
+  /* v46.21: свет под пальцем со следом — ОДИН эффект на все касания.
      Один слой #tfx и пул из 8 готовых кружков; анимируются только transform/opacity (видеокарта, без перерисовки).
-     Круг не рисуется в начале прокрутки: появляется через 70 мс, если палец не поехал и страница не скроллится. */
-  (function(){ const rt=document.documentElement; let host=null, pool=[], idx=0, p=null, tm=0, sT=0, scrolling=false, lx=0, ly=0, lt=0;
-    const off=()=>rt.dataset.fxl==="off"||rt.dataset.anim==="off"||rt.dataset.perf==="low"||document.hidden||matchMedia("(prefers-reduced-motion:reduce)").matches;
+     Круг не рисуется, если палец поехал или страница прокручивается (сравниваем scrollY), и не зависит от авто-режима «perf». */
+  (function(){ const rt=document.documentElement; let host=null, pool=[], idx=0, p=null, tm=0, lx=0, ly=0, lt=0;
+    const off=()=>rt.dataset.fxl==="off"||rt.dataset.anim==="off"||document.hidden;
+    const sy=()=>window.pageYOffset||document.documentElement.scrollTop||0;
     function build(){ if(host) return; host=document.createElement("div"); host.id="tfx"; host.setAttribute("aria-hidden","true");
       for(let i=0;i<8;i++){ const d=document.createElement("i"); host.appendChild(d); pool.push(d); } document.body.appendChild(host); }
     function glow(x,y,s0,s1,a,dur){ build(); const d=pool[idx=(idx+1)%pool.length]; if(d._a){ try{ d._a.cancel(); }catch(e){} }
-      d._a=d.animate([{transform:"translate3d("+x+"px,"+y+"px,0) scale("+s0+")",opacity:a},{transform:"translate3d("+x+"px,"+y+"px,0) scale("+s1+")",opacity:0}],{duration:dur,easing:"cubic-bezier(.2,.7,.2,1)"}); lx=x; ly=y; lt=performance.now(); }
+      try{ d._a=d.animate([{transform:"translate3d("+x+"px,"+y+"px,0) scale("+s0+")",opacity:a},{transform:"translate3d("+x+"px,"+y+"px,0) scale("+s1+")",opacity:0}],{duration:dur,easing:"cubic-bezier(.2,.7,.2,1)"}); }catch(e){} lx=x; ly=y; lt=performance.now(); }
     const stop=()=>{ clearTimeout(tm); tm=0; p=null; };
-    addEventListener("scroll",()=>{ scrolling=true; clearTimeout(sT); sT=setTimeout(()=>{ scrolling=false; },140); stop(); },{passive:true,capture:true});
-    document.addEventListener("pointerdown",e=>{ if(off()||(e.pointerType==="mouse"&&e.button!==0)) return; stop(); p={x:e.clientX,y:e.clientY,shown:false};
-      tm=setTimeout(()=>{ tm=0; if(p&&!p.shown&&!scrolling){ p.shown=true; glow(p.x,p.y,.3,1.25,.55,800); } },70); },{passive:true,capture:true});
-    document.addEventListener("pointermove",e=>{ if(!p) return; const d0=Math.hypot(e.clientX-p.x,e.clientY-p.y);
-      if(!p.shown){ if(d0>8) stop(); return; }
-      if(scrolling) return; const n=performance.now(); if(n-lt<55||Math.hypot(e.clientX-lx,e.clientY-ly)<18) return; glow(e.clientX,e.clientY,.22,.85,.38,650); },{passive:true,capture:true});
-    document.addEventListener("pointerup",e=>{ const q=p; clearTimeout(tm); tm=0; p=null; if(q&&!q.shown&&!scrolling&&!off()&&Math.hypot(e.clientX-q.x,e.clientY-q.y)<=8) glow(q.x,q.y,.3,1.25,.55,800); },{passive:true,capture:true});
+    const moved=q=>Math.abs(sy()-q.y0)>=2;
+    document.addEventListener("pointerdown",e=>{ if(off()||(e.pointerType==="mouse"&&e.button!==0)) return; stop(); p={x:e.clientX,y:e.clientY,y0:sy(),shown:false};
+      tm=setTimeout(()=>{ tm=0; if(p&&!p.shown&&!moved(p)){ p.shown=true; glow(p.x,p.y,.3,1.15,.72,900); } },60); },{passive:true,capture:true});
+    document.addEventListener("pointermove",e=>{ if(!p) return;
+      if(!p.shown){ if(Math.hypot(e.clientX-p.x,e.clientY-p.y)>8||moved(p)) stop(); return; }
+      if(moved(p)) return; const n=performance.now(); if(n-lt<55||Math.hypot(e.clientX-lx,e.clientY-ly)<18) return; glow(e.clientX,e.clientY,.22,.8,.45,700); },{passive:true,capture:true});
+    document.addEventListener("pointerup",e=>{ const q=p; clearTimeout(tm); tm=0; p=null; if(q&&!q.shown&&!off()&&!moved(q)&&Math.hypot(e.clientX-q.x,e.clientY-q.y)<=8) glow(q.x,q.y,.3,1.15,.72,900); },{passive:true,capture:true});
     document.addEventListener("pointercancel",stop,{passive:true,capture:true});
   })();
   applyAccent(); start();
@@ -3466,8 +3467,10 @@ void main(){
   function applyTeam(m){ const ch=teamColor(m.home), ca=teamColor(m.away); themed=true;
     root.style.setProperty("--blue",ch); root.style.setProperty("--violet",ca); root.style.setProperty("--team-h",ch); root.style.setProperty("--team-a",ca);
     const mo=$$(".hero .mono"); if(mo[0]) mo[0].style.color=ch; if(mo[1]) mo[1].style.color=ca; }
-  function clearTeam(){ if(!themed) return; themed=false; root.style.removeProperty("--violet"); root.style.removeProperty("--team-h"); root.style.removeProperty("--team-a"); try{ FX.applyAccent(); }catch(e){} }
+  function clearTeam(){ if(!themed&&!root.style.getPropertyValue("--team-h")) return; themed=false; root.style.removeProperty("--violet"); root.style.removeProperty("--team-h"); root.style.removeProperty("--team-a"); try{ FX.applyAccent(); }catch(e){} }
   const _render=render; render=function(){ if(!state.detail) clearTeam(); return _render.apply(this,arguments); };
+  /* v46.21: выход из матча через «морф» (v40) и кнопку «Назад» не вызывает render(), поэтому цвет команд оставался вместо выбранного акцента. syncBack() вызывается при любой смене экрана — сбрасываем там */
+  const _sb46=syncBack; syncBack=function(){ const r=_sb46.apply(this,arguments); try{ if(!state.detail) clearTeam(); }catch(e){} return r; };
 
   /* ───────── 3. Радар и тепловая карта формы ───────── */
   const rf=a=>a&&a.length>=3?{gf:avg(a.map(g=>g.gf)),ga:avg(a.map(g=>g.ga)),pts:a.reduce((s,g)=>s+(g.r==="W"?3:g.r==="D"?1:0),0)/(a.length*3),pn:a.reduce((s,g)=>s+(g.r==="W"?3:g.r==="D"?1:0),0),n:a.length}:null;
@@ -3671,7 +3674,7 @@ void main(){
 
 /* v31b: авто-снижение нагрузки по реальной частоте кадров во время прокрутки */
 (function(){ try{
-  const root=document.documentElement; let lvl=0; try{ lvl=+(localStorage.getItem("perf")||0); }catch(e){}
+  const root=document.documentElement; let lvl=0; try{ if(!localStorage.getItem("perf4621")){ localStorage.setItem("perf4621","1"); localStorage.removeItem("perf"); } lvl=+(sessionStorage.getItem("perf")||0); }catch(e){}   /* v46.21: сброс «зависшего» perf=low и хранение только на сессию */
   const apply=(step)=>{ if(lvl>=1) root.dataset.perf="low"; if(!step) return;
     if(lvl===2){ try{ if(lsGet("bg")==="fluid"){ lsSet("bg","silk"); FX.start(); } else { lsSet("fxl","lite"); FX.start(); } }catch(e){} }
     if(lvl>=3){ try{ lsSet("bg","off"); FX.start(); }catch(e){} } };
@@ -3680,7 +3683,7 @@ void main(){
   addEventListener("scroll",()=>{ window.__scrT=performance.now(); if(busy) return; busy=true; ds=[]; last=0; (function t(now){ if(last) ds.push(now-last); last=now;
       if(performance.now()-window.__scrT<250&&ds.length<90) return requestAnimationFrame(t);
       busy=false; if(ds.length<25) return; ds.sort((a,b)=>a-b); const med=ds[ds.length>>1];
-      if(med>26){ if(++bad>=2&&lvl<3){ bad=0; lvl++; try{ localStorage.setItem("perf",String(lvl)); }catch(e){} apply(true); } } else if(bad>0) bad--; })(performance.now()); },{passive:true,capture:true});
+      if(med>26){ if(++bad>=3&&lvl<1&&performance.now()>6000&&!document.hidden){ bad=0; lvl++; try{ sessionStorage.setItem("perf",String(lvl)); }catch(e){} apply(true); } } else if(bad>0) bad--; })(performance.now()); },{passive:true,capture:true});
 }catch(e){ console.warn("perf",e); } })();
 
 /* ═════════ v32: AI-копилот со стримингом (ключи только на сервере; здесь их нет) ═════════ */
@@ -6426,7 +6429,7 @@ function afterList(el){
     if(!box){ box=D.createElement("div"); box.id="pulse46"; el.parentNode.insertBefore(box,el); }
     const keep=(fn)=>{ const h0=box.offsetHeight+(D.getElementById("yd46box")||{offsetHeight:0}).offsetHeight, y0=scrollY; fn(); if(y0>10){ const d=box.offsetHeight+(D.getElementById("yd46box")||{offsetHeight:0}).offsetHeight-h0; if(d) scrollBy(0,d); } };
     const h=pulseHtml(); if(box.__h!==h) keep(()=>{ box.__h=h; box.innerHTML=h; });
-    if(!D.getElementById("ver46")){ const v=D.createElement("div"); v.id="ver46"; v.textContent="версия интерфейса v46.20"; el.parentNode.appendChild(v); }
+    if(!D.getElementById("ver46")){ const v=D.createElement("div"); v.id="ver46"; v.textContent="версия интерфейса v46.21"; el.parentNode.appendChild(v); }
     let yb=D.getElementById("yd46box");
     if(!yb){ yb=D.createElement("div"); yb.id="yd46box"; el.parentNode.insertBefore(yb,el); }
     const show=!!dayItems();
