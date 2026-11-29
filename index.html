@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="fb-static" content="1">
-<meta name="build" content="v46.24">
+<meta name="build" content="v46.25">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Football Value</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2809,12 +2809,17 @@ const FX = (()=>{
       try{ d._a=d.animate([{transform:"translate3d("+x+"px,"+y+"px,0) scale("+s0+")",opacity:a},{transform:"translate3d("+x+"px,"+y+"px,0) scale("+s1+")",opacity:0}],{duration:dur,easing:"cubic-bezier(.2,.7,.2,1)"}); }catch(e){} lx=x; ly=y; lt=performance.now(); }
     const stop=()=>{ clearTimeout(tm); tm=0; p=null; };
     const moved=q=>Math.abs(sy()-q.y0)>=2;
-    document.addEventListener("pointerdown",e=>{ if(off()||(e.pointerType==="mouse"&&e.button!==0)) return; stop(); p={x:e.clientX,y:e.clientY,y0:sy(),shown:false};
+    /* v46.25: касание, которое открыло или закрыло шторку / карточку матча / модалку, не должно оставлять круг поверх выезжающего экрана */
+    const OV="#mv40.on,#m39.on,#m38.on";
+    const sig=()=>[...document.querySelectorAll(OV)].map(e=>e.id).join(",")+(rt.hasAttribute("data-sheet")?"|s":"");
+    const fade=()=>{ pool.forEach(d=>{ const a=d._a; if(a&&a.playState==="running"){ try{ a.updatePlaybackRate(10); }catch(e){ try{ a.playbackRate=10; }catch(e2){} } } }); };
+    const watch=s0=>{ [16,60,150,320,600].forEach(ms=>setTimeout(()=>{ if(sig()!==s0) fade(); },ms)); };
+    document.addEventListener("pointerdown",e=>{ if(off()||(e.pointerType==="mouse"&&e.button!==0)) return; stop(); p={x:e.clientX,y:e.clientY,y0:sy(),shown:false,s0:sig()};
       tm=setTimeout(()=>{ tm=0; if(p&&!p.shown&&!moved(p)){ p.shown=true; glow(p.x,p.y,.3,1.15,.72,900); } },60); },{passive:true,capture:true});
     document.addEventListener("pointermove",e=>{ if(!p) return;
       if(!p.shown){ if(Math.hypot(e.clientX-p.x,e.clientY-p.y)>8||moved(p)) stop(); return; }
       if(moved(p)) return; const n=performance.now(); if(n-lt<55||Math.hypot(e.clientX-lx,e.clientY-ly)<18) return; glow(e.clientX,e.clientY,.22,.8,.45,700); },{passive:true,capture:true});
-    document.addEventListener("pointerup",e=>{ const q=p; clearTimeout(tm); tm=0; p=null; if(q&&!q.shown&&!off()&&!moved(q)&&Math.hypot(e.clientX-q.x,e.clientY-q.y)<=8) glow(q.x,q.y,.3,1.15,.72,900); },{passive:true,capture:true});
+    document.addEventListener("pointerup",e=>{ const q=p; clearTimeout(tm); tm=0; p=null; if(q&&q.s0!==undefined) watch(q.s0); if(q&&!q.shown&&!off()&&!moved(q)&&Math.hypot(e.clientX-q.x,e.clientY-q.y)<=8) glow(q.x,q.y,.3,1.15,.72,900); },{passive:true,capture:true});
     document.addEventListener("pointercancel",stop,{passive:true,capture:true});
   })();
   applyAccent(); start();
@@ -6435,7 +6440,7 @@ function afterList(el){
     if(!box){ box=D.createElement("div"); box.id="pulse46"; el.parentNode.insertBefore(box,el); }
     const keep=(fn)=>{ const h0=box.offsetHeight+(D.getElementById("yd46box")||{offsetHeight:0}).offsetHeight, y0=scrollY; fn(); if(y0>10){ const d=box.offsetHeight+(D.getElementById("yd46box")||{offsetHeight:0}).offsetHeight-h0; if(d) scrollBy(0,d); } };
     const h=pulseHtml(); if(box.__h!==h) keep(()=>{ box.__h=h; box.innerHTML=h; });
-    if(!D.getElementById("ver46")){ const v=D.createElement("div"); v.id="ver46"; v.textContent="версия интерфейса v46.24"; el.parentNode.appendChild(v); }
+    if(!D.getElementById("ver46")){ const v=D.createElement("div"); v.id="ver46"; v.textContent="версия интерфейса v46.25"; el.parentNode.appendChild(v); }
     let yb=D.getElementById("yd46box");
     if(!yb){ yb=D.createElement("div"); yb.id="yd46box"; el.parentNode.insertBefore(yb,el); }
     const show=!!dayItems();
