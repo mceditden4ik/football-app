@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-perf="low">
 <head>
 <meta charset="utf-8">
 <meta name="fb-static" content="1">
-<meta name="build" content="v46.21">
+<meta name="build" content="v46.23">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Football Value</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2061,6 +2061,10 @@ html[data-fx="on"] .lit::after{opacity:0}
 html[data-fxl="off"] #tfx,html[data-anim="off"] #tfx{display:none}
 /* 6. бейдж «есть перевес»: пульс box-shadow перерисовывался на каждом кадре у каждого бейджа — теперь статичное кольцо */
 .badge.bg-g.pulse{animation:none;box-shadow:0 0 0 3px rgba(52,211,153,.2)}
+/* ═════════ v46.23: нижняя панель ═════════ */
+/* белая диагональная полоса (блик стекла) и верхний светлый градиент — убраны везде, чтобы панель была ровной */
+.nav::after,.nav::before{display:none!important}
+html .nav{background:color-mix(in srgb,var(--bg2) 94%,transparent)!important;-webkit-backdrop-filter:none;backdrop-filter:none}
 /*/V40-CSS*/
 </style>
 </head>
@@ -3463,14 +3467,20 @@ void main(){
   };
 
   /* ───────── 4. Динамическая тема по цветам команд ───────── */
-  let themed=false;
-  function applyTeam(m){ const ch=teamColor(m.home), ca=teamColor(m.away); themed=true;
-    root.style.setProperty("--blue",ch); root.style.setProperty("--violet",ca); root.style.setProperty("--team-h",ch); root.style.setProperty("--team-a",ca);
+  let themed=false, themedHost=null;
+  const TPROPS=["--blue","--violet","--team-h","--team-a"];
+  /* v46.22: цвета команд красят только карточку матча (#mv40), а не <html>: акцент приложения не меняется ни при входе, ни при выходе — нечему «слетать» и не нужен пересчёт стилей всего списка */
+  const TEAM_THEME=false;   /* v46.23: акцент приложения не заменяется цветами команд — внутри карточки тот же цвет, что выбран в «Оформлении» */
+  function applyTeam(m){ if(!TEAM_THEME) return; const ch=teamColor(m.home), ca=teamColor(m.away); themed=true;
+    const hst=document.getElementById("mv40")||root; if(themedHost&&themedHost!==hst) TPROPS.forEach(k=>themedHost.style.removeProperty(k)); themedHost=hst;
+    hst.style.setProperty("--blue",ch); hst.style.setProperty("--violet",ca); hst.style.setProperty("--team-h",ch); hst.style.setProperty("--team-a",ca);
     const mo=$$(".hero .mono"); if(mo[0]) mo[0].style.color=ch; if(mo[1]) mo[1].style.color=ca; }
-  function clearTeam(){ if(!themed&&!root.style.getPropertyValue("--team-h")) return; themed=false; root.style.removeProperty("--violet"); root.style.removeProperty("--team-h"); root.style.removeProperty("--team-a"); try{ FX.applyAccent(); }catch(e){} }
+  function clearTeam(){ if(!themed&&!root.style.getPropertyValue("--team-h")) return; themed=false; const hst=themedHost||root; themedHost=null;
+    TPROPS.forEach(k=>hst.style.removeProperty(k)); if(hst!==root){ ["--violet","--team-h","--team-a"].forEach(k=>root.style.removeProperty(k)); } try{ FX.applyAccent(); }catch(e){} }
   const _render=render; render=function(){ if(!state.detail) clearTeam(); return _render.apply(this,arguments); };
   /* v46.21: выход из матча через «морф» (v40) и кнопку «Назад» не вызывает render(), поэтому цвет команд оставался вместо выбранного акцента. syncBack() вызывается при любой смене экрана — сбрасываем там */
-  const _sb46=syncBack; syncBack=function(){ const r=_sb46.apply(this,arguments); try{ if(!state.detail) clearTeam(); }catch(e){} return r; };
+  const _sb46=syncBack; let clrQ=false;
+  syncBack=function(){ const r=_sb46.apply(this,arguments); try{ if(!state.detail&&themed&&!clrQ){ clrQ=true; const t0=performance.now(); (function w(){ if(state.detail){ clrQ=false; return; } const o=document.getElementById("mv40"); if(!o||!o.classList.contains("on")||performance.now()-t0>1500){ clrQ=false; clearTeam(); return; } requestAnimationFrame(w); })(); } }catch(e){} return r; };
 
   /* ───────── 3. Радар и тепловая карта формы ───────── */
   const rf=a=>a&&a.length>=3?{gf:avg(a.map(g=>g.gf)),ga:avg(a.map(g=>g.ga)),pts:a.reduce((s,g)=>s+(g.r==="W"?3:g.r==="D"?1:0),0)/(a.length*3),pn:a.reduce((s,g)=>s+(g.r==="W"?3:g.r==="D"?1:0),0),n:a.length}:null;
@@ -3672,19 +3682,11 @@ void main(){
   window.V31={GL,teamColor,axes,achRefresh,DEFS,statsOf,cardCanvas,HIDS,INS,headline};
 })();
 
-/* v31b: авто-снижение нагрузки по реальной частоте кадров во время прокрутки */
-(function(){ try{
-  const root=document.documentElement; let lvl=0; try{ if(!localStorage.getItem("perf4621")){ localStorage.setItem("perf4621","1"); localStorage.removeItem("perf"); } lvl=+(sessionStorage.getItem("perf")||0); }catch(e){}   /* v46.21: сброс «зависшего» perf=low и хранение только на сессию */
-  const apply=(step)=>{ if(lvl>=1) root.dataset.perf="low"; if(!step) return;
-    if(lvl===2){ try{ if(lsGet("bg")==="fluid"){ lsSet("bg","silk"); FX.start(); } else { lsSet("fxl","lite"); FX.start(); } }catch(e){} }
-    if(lvl>=3){ try{ lsSet("bg","off"); FX.start(); }catch(e){} } };
-  apply(false);
-  let st=0,last=0,ds=[],busy=false,bad=0,quiet=0;
-  addEventListener("scroll",()=>{ window.__scrT=performance.now(); if(busy) return; busy=true; ds=[]; last=0; (function t(now){ if(last) ds.push(now-last); last=now;
-      if(performance.now()-window.__scrT<250&&ds.length<90) return requestAnimationFrame(t);
-      busy=false; if(ds.length<25) return; ds.sort((a,b)=>a-b); const med=ds[ds.length>>1];
-      if(med>26){ if(++bad>=3&&lvl<1&&performance.now()>6000&&!document.hidden){ bad=0; lvl++; try{ sessionStorage.setItem("perf",String(lvl)); }catch(e){} apply(true); } } else if(bad>0) bad--; })(performance.now()); },{passive:true,capture:true});
-}catch(e){ console.warn("perf",e); } })();
+/* v46.22: лёгкий профиль включён ВСЕГДА, а не по сторожу кадров.
+   Он отключает размытие стекла (backdrop-filter), View Transition и морфинг карточки матча — именно с ним карточки открывались без «призраков».
+   46.21 сбрасывал сохранённый perf=low и возвращал тяжёлые переходы, из-за чего открытие карточки лагало и двоилось.
+   Сторож больше ничего не пишет в localStorage и не трогает фон. Круг под пальцем от этого профиля не зависит. */
+(function(){ try{ try{ localStorage.removeItem("perf"); }catch(e){} document.documentElement.dataset.perf="low"; }catch(e){ console.warn("perf",e); } })();
 
 /* ═════════ v32: AI-копилот со стримингом (ключи только на сервере; здесь их нет) ═════════ */
 (function(){ try{
@@ -6429,7 +6431,7 @@ function afterList(el){
     if(!box){ box=D.createElement("div"); box.id="pulse46"; el.parentNode.insertBefore(box,el); }
     const keep=(fn)=>{ const h0=box.offsetHeight+(D.getElementById("yd46box")||{offsetHeight:0}).offsetHeight, y0=scrollY; fn(); if(y0>10){ const d=box.offsetHeight+(D.getElementById("yd46box")||{offsetHeight:0}).offsetHeight-h0; if(d) scrollBy(0,d); } };
     const h=pulseHtml(); if(box.__h!==h) keep(()=>{ box.__h=h; box.innerHTML=h; });
-    if(!D.getElementById("ver46")){ const v=D.createElement("div"); v.id="ver46"; v.textContent="версия интерфейса v46.21"; el.parentNode.appendChild(v); }
+    if(!D.getElementById("ver46")){ const v=D.createElement("div"); v.id="ver46"; v.textContent="версия интерфейса v46.23"; el.parentNode.appendChild(v); }
     let yb=D.getElementById("yd46box");
     if(!yb){ yb=D.createElement("div"); yb.id="yd46box"; el.parentNode.insertBefore(yb,el); }
     const show=!!dayItems();
