@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="fb-static" content="1">
-<meta name="build" content="v46.23">
+<meta name="build" content="v46.24">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Football Value</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2065,6 +2065,9 @@ html[data-fxl="off"] #tfx,html[data-anim="off"] #tfx{display:none}
 /* белая диагональная полоса (блик стекла) и верхний светлый градиент — убраны везде, чтобы панель была ровной */
 .nav::after,.nav::before{display:none!important}
 html .nav{background:color-mix(in srgb,var(--bg2) 94%,transparent)!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+/* ═════════ v46.24: переключение вкладок в карточке матча без «пустоты» и просвечивания ═════════ */
+/* .view>* запускает rise (opacity 0→1, задержка до 450 мс) заново каждый раз, когда блок вкладок из display:none становится видимым. Начальное появление экрана (обзор) не трогаем — только блоки вкладок */
+#mv40 .view>.tabs39,#mv40 .view>.dx41,#mv40 .view>.an41{animation:none;opacity:1;transform:none}
 /*/V40-CSS*/
 </style>
 </head>
@@ -4875,8 +4878,9 @@ const EXC=(()=>{
     const nxt=$(`.tp39[data-id="${id}"]`,w), cur=$(".tp39:not([hidden])",w); if(!nxt||nxt===cur) return;
     vis(w).forEach(b=>{ const on=b.dataset.id===id; b.setAttribute("aria-selected",on); b.tabIndex=on?0:-1; });
     if(cur) cur.hidden=true; nxt.hidden=false; moveInd(w); lss("tab39",id);
+    const inOv=!!(nxt.closest&&nxt.closest("#mv40"));   /* v46.24: в полноэкранной карточке содержимое вкладки показывается сразу и целиком, без проявления через прозрачность */
     $$(".ftl38",nxt).forEach(t=>{ t.scrollLeft=t.scrollWidth; });
-    revealIn(nxt); anim(nxt,[{opacity:0,transform:`translate3d(${(dir||0)*28}px,0,0)`},{opacity:1,transform:"none"}],{duration:480});
+    revealIn(nxt); if(!inOv) anim(nxt,[{opacity:0,transform:`translate3d(${(dir||0)*28}px,0,0)`},{opacity:1,transform:"none"}],{duration:480});
     try{ haptic("select"); }catch(e){}
   }
   let io=null;
@@ -6431,7 +6435,7 @@ function afterList(el){
     if(!box){ box=D.createElement("div"); box.id="pulse46"; el.parentNode.insertBefore(box,el); }
     const keep=(fn)=>{ const h0=box.offsetHeight+(D.getElementById("yd46box")||{offsetHeight:0}).offsetHeight, y0=scrollY; fn(); if(y0>10){ const d=box.offsetHeight+(D.getElementById("yd46box")||{offsetHeight:0}).offsetHeight-h0; if(d) scrollBy(0,d); } };
     const h=pulseHtml(); if(box.__h!==h) keep(()=>{ box.__h=h; box.innerHTML=h; });
-    if(!D.getElementById("ver46")){ const v=D.createElement("div"); v.id="ver46"; v.textContent="версия интерфейса v46.23"; el.parentNode.appendChild(v); }
+    if(!D.getElementById("ver46")){ const v=D.createElement("div"); v.id="ver46"; v.textContent="версия интерфейса v46.24"; el.parentNode.appendChild(v); }
     let yb=D.getElementById("yd46box");
     if(!yb){ yb=D.createElement("div"); yb.id="yd46box"; el.parentNode.insertBefore(yb,el); }
     const show=!!dayItems();
