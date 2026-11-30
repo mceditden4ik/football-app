@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="fb-static" content="1">
-<meta name="build" content="v46.25">
+<meta name="build" content="v46.26">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Football Value</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2068,6 +2068,13 @@ html .nav{background:color-mix(in srgb,var(--bg2) 94%,transparent)!important;-we
 /* ═════════ v46.24: переключение вкладок в карточке матча без «пустоты» и просвечивания ═════════ */
 /* .view>* запускает rise (opacity 0→1, задержка до 450 мс) заново каждый раз, когда блок вкладок из display:none становится видимым. Начальное появление экрана (обзор) не трогаем — только блоки вкладок */
 #mv40 .view>.tabs39,#mv40 .view>.dx41,#mv40 .view>.an41{animation:none;opacity:1;transform:none}
+/* ═════════ v46.26: шторки (#m39 сценарии/радар, #m38 статистика матча) ═════════ */
+/* подложка была полупрозрачной (rgba .82) и проявлялась 0,3 с: страница позади просвечивала и «мигала».
+   Теперь это сплошной цвет фона приложения, мгновенно при открытии (без полутонов); при закрытии — быстрое затухание */
+html:root[data-perf] .m38bg,html:root[data-perf] .m39bg,html:root .m38bg,html:root .m39bg{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;transition:opacity .22s ease-out}
+html:root #m38.on .m38bg,html:root #m39.on .m39bg{opacity:1;transition:none}
+/* полоски «победы/ничьи/поражения» в шторке не «вырастают» из чёрточек с пружиной — сразу готовые */
+.m39b .wl39 i{animation:none;transform:none}
 /*/V40-CSS*/
 </style>
 </head>
@@ -2812,8 +2819,8 @@ const FX = (()=>{
     /* v46.25: касание, которое открыло или закрыло шторку / карточку матча / модалку, не должно оставлять круг поверх выезжающего экрана */
     const OV="#mv40.on,#m39.on,#m38.on";
     const sig=()=>[...document.querySelectorAll(OV)].map(e=>e.id).join(",")+(rt.hasAttribute("data-sheet")?"|s":"");
-    const fade=()=>{ pool.forEach(d=>{ const a=d._a; if(a&&a.playState==="running"){ try{ a.updatePlaybackRate(10); }catch(e){ try{ a.playbackRate=10; }catch(e2){} } } }); };
-    const watch=s0=>{ [16,60,150,320,600].forEach(ms=>setTimeout(()=>{ if(sig()!==s0) fade(); },ms)); };
+    const fade=()=>{ pool.forEach(d=>{ const a=d._a; if(a&&a.playState==="running"){ try{ a.cancel(); }catch(e){} } }); };   /* v46.26: при открытии/закрытии шторки круг убирается сразу (страница под ним уже скрыта сплошной подложкой) */
+    const watch=s0=>{ [0,16,40,90,200,450].forEach(ms=>setTimeout(()=>{ if(sig()!==s0) fade(); },ms)); };
     document.addEventListener("pointerdown",e=>{ if(off()||(e.pointerType==="mouse"&&e.button!==0)) return; stop(); p={x:e.clientX,y:e.clientY,y0:sy(),shown:false,s0:sig()};
       tm=setTimeout(()=>{ tm=0; if(p&&!p.shown&&!moved(p)){ p.shown=true; glow(p.x,p.y,.3,1.15,.72,900); } },60); },{passive:true,capture:true});
     document.addEventListener("pointermove",e=>{ if(!p) return;
@@ -4698,7 +4705,7 @@ const EXC=(()=>{
       paint(false); const p=$(".m38p",el); p.scrollTop=0;
       el.setAttribute("aria-hidden","false"); el.classList.add("on"); isOpen=true;
       document.documentElement.dataset.sheet="1"; document.body.style.overflow="hidden";   /* тот же флаг, что у шторки: тяжёлые фоновые эффекты на паузе */
-      haptic("light"); setTimeout(()=>{ try{ $(".m38x",el).focus({preventScroll:true}); }catch(e){} },60);
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{ try{ haptic("light"); }catch(e){} })); setTimeout(()=>{ try{ $(".m38x",el).focus({preventScroll:true}); }catch(e){} },480);
     }
     function close(){
       if(!isOpen) return; isOpen=false; el.classList.remove("on"); el.setAttribute("aria-hidden","true");
@@ -4812,7 +4819,7 @@ const EXC=(()=>{
     function open(html,src,after){
       if(!el) build(); const p=$(".m39p",el);
       const show=()=>{ $(".m39b",el).innerHTML=html; p.scrollTop=0; el.setAttribute("aria-hidden","false"); el.classList.add("on"); isOpen=true;
-        root.dataset.sheet="1"; document.body.style.overflow="hidden"; if(after) after($(".m39b",el)); try{ haptic("light"); }catch(e){} setTimeout(()=>{ try{ $(".m39x",el).focus({preventScroll:true}); }catch(e){} },80); };
+        root.dataset.sheet="1"; document.body.style.overflow="hidden"; if(after) after($(".m39b",el)); requestAnimationFrame(()=>requestAnimationFrame(()=>{ try{ haptic("light"); }catch(e){} })); setTimeout(()=>{ try{ $(".m39x",el).focus({preventScroll:true}); }catch(e){} },480); };
       prev=document.activeElement;
       if(src&&canVT()){
         /* карточка «перетекает» в модалку: общее имя у источника (до) и панели (после) */
@@ -6440,7 +6447,7 @@ function afterList(el){
     if(!box){ box=D.createElement("div"); box.id="pulse46"; el.parentNode.insertBefore(box,el); }
     const keep=(fn)=>{ const h0=box.offsetHeight+(D.getElementById("yd46box")||{offsetHeight:0}).offsetHeight, y0=scrollY; fn(); if(y0>10){ const d=box.offsetHeight+(D.getElementById("yd46box")||{offsetHeight:0}).offsetHeight-h0; if(d) scrollBy(0,d); } };
     const h=pulseHtml(); if(box.__h!==h) keep(()=>{ box.__h=h; box.innerHTML=h; });
-    if(!D.getElementById("ver46")){ const v=D.createElement("div"); v.id="ver46"; v.textContent="версия интерфейса v46.25"; el.parentNode.appendChild(v); }
+    if(!D.getElementById("ver46")){ const v=D.createElement("div"); v.id="ver46"; v.textContent="версия интерфейса v46.26"; el.parentNode.appendChild(v); }
     let yb=D.getElementById("yd46box");
     if(!yb){ yb=D.createElement("div"); yb.id="yd46box"; el.parentNode.insertBefore(yb,el); }
     const show=!!dayItems();
