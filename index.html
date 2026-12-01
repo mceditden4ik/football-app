@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="fb-static" content="1">
-<meta name="build" content="v46.26">
+<meta name="build" content="v46.27">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Football Value</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2068,11 +2068,13 @@ html .nav{background:color-mix(in srgb,var(--bg2) 94%,transparent)!important;-we
 /* ═════════ v46.24: переключение вкладок в карточке матча без «пустоты» и просвечивания ═════════ */
 /* .view>* запускает rise (opacity 0→1, задержка до 450 мс) заново каждый раз, когда блок вкладок из display:none становится видимым. Начальное появление экрана (обзор) не трогаем — только блоки вкладок */
 #mv40 .view>.tabs39,#mv40 .view>.dx41,#mv40 .view>.an41{animation:none;opacity:1;transform:none}
-/* ═════════ v46.26: шторки (#m39 сценарии/радар, #m38 статистика матча) ═════════ */
-/* подложка была полупрозрачной (rgba .82) и проявлялась 0,3 с: страница позади просвечивала и «мигала».
-   Теперь это сплошной цвет фона приложения, мгновенно при открытии (без полутонов); при закрытии — быстрое затухание */
-html:root[data-perf] .m38bg,html:root[data-perf] .m39bg,html:root .m38bg,html:root .m39bg{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;transition:opacity .22s ease-out}
-html:root #m38.on .m38bg,html:root #m39.on .m39bg{opacity:1;transition:none}
+/* ═════════ v46.27: шторки (#m39 сценарии/радар, #m38 статистика матча) ═════════
+   Подложки (затемнения) нет вообще: её полупрозрачность давала «просвечивание», а мгновенная сплошная — вспышку чёрного кадра до выезда шторки.
+   Шторка — сплошная панель на весь экран: выезжает снизу по нетронутому экрану и, доехав, закрывает всё. Прозрачности, затемнения и промежуточных полутонов нет. */
+html:root .m38bg,html:root .m39bg{background:transparent;opacity:0;transition:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+html:root #m38.on .m38bg,html:root #m39.on .m39bg{opacity:0;transition:none}
+html:root .m38p,html:root .m39p{width:100%;max-width:none;height:100vh;height:100dvh;min-height:100vh;min-height:100dvh;max-height:none;border-radius:0;border-left:0;border-right:0;border-top:0;padding-top:max(22px,env(safe-area-inset-top))}
+@media (min-width:640px){ html:root .m38p,html:root .m39p{max-width:520px;height:auto;min-height:0;max-height:90dvh;border-radius:28px 28px 0 0} }
 /* полоски «победы/ничьи/поражения» в шторке не «вырастают» из чёрточек с пружиной — сразу готовые */
 .m39b .wl39 i{animation:none;transform:none}
 /*/V40-CSS*/
@@ -6447,7 +6449,7 @@ function afterList(el){
     if(!box){ box=D.createElement("div"); box.id="pulse46"; el.parentNode.insertBefore(box,el); }
     const keep=(fn)=>{ const h0=box.offsetHeight+(D.getElementById("yd46box")||{offsetHeight:0}).offsetHeight, y0=scrollY; fn(); if(y0>10){ const d=box.offsetHeight+(D.getElementById("yd46box")||{offsetHeight:0}).offsetHeight-h0; if(d) scrollBy(0,d); } };
     const h=pulseHtml(); if(box.__h!==h) keep(()=>{ box.__h=h; box.innerHTML=h; });
-    if(!D.getElementById("ver46")){ const v=D.createElement("div"); v.id="ver46"; v.textContent="версия интерфейса v46.26"; el.parentNode.appendChild(v); }
+    if(!D.getElementById("ver46")){ const v=D.createElement("div"); v.id="ver46"; v.textContent="версия интерфейса v46.27"; el.parentNode.appendChild(v); }
     let yb=D.getElementById("yd46box");
     if(!yb){ yb=D.createElement("div"); yb.id="yd46box"; el.parentNode.insertBefore(yb,el); }
     const show=!!dayItems();
