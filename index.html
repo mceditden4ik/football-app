@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="fb-static" content="1">
-<meta name="build" content="v46.27">
+<meta name="build" content="v46.28">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Football Value</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2077,6 +2077,11 @@ html:root .m38p,html:root .m39p{width:100%;max-width:none;height:100vh;height:10
 @media (min-width:640px){ html:root .m38p,html:root .m39p{max-width:520px;height:auto;min-height:0;max-height:90dvh;border-radius:28px 28px 0 0} }
 /* полоски «победы/ничьи/поражения» в шторке не «вырастают» из чёрточек с пружиной — сразу готовые */
 .m39b .wl39 i{animation:none;transform:none}
+/* ═════════ v46.28: стабильность шторок ═════════ */
+/* конечное положение — translate3d(0,0,0), а не none, и слой закреплён will-change: в WebView при transform:none слой пересоздавался сразу после выезда, и на ~70 мс проступала страница под шторкой */
+html:root #m38.on .m38p,html:root #m39.on .m39p{transform:translate3d(0,0,0);will-change:transform;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+/* после окончания выезда под шторкой включается сплошной фон (запасной непрозрачный слой) */
+html:root #m38.set,html:root #m39.set{background:var(--bg2)}
 /*/V40-CSS*/
 </style>
 </head>
@@ -2816,6 +2821,10 @@ const FX = (()=>{
       for(let i=0;i<8;i++){ const d=document.createElement("i"); host.appendChild(d); pool.push(d); } document.body.appendChild(host); }
     function glow(x,y,s0,s1,a,dur){ build(); const d=pool[idx=(idx+1)%pool.length]; if(d._a){ try{ d._a.cancel(); }catch(e){} }
       try{ d._a=d.animate([{transform:"translate3d("+x+"px,"+y+"px,0) scale("+s0+")",opacity:a},{transform:"translate3d("+x+"px,"+y+"px,0) scale("+s1+")",opacity:0}],{duration:dur,easing:"cubic-bezier(.2,.7,.2,1)"}); }catch(e){} lx=x; ly=y; lt=performance.now(); }
+    /* v46.28: сбой отрисовки в WebView сразу после выезда шторки (на ~70 мс проступала страница). После окончания анимации включаем сплошной фон контейнера под шторкой — запасной непрозрачный слой */
+    window.__settle46=function(el,pn){ try{ el.classList.remove("set"); let done=false; const h=e=>{ if(e.target===pn&&e.propertyName==="transform") fin(); };
+        const fin=()=>{ if(done) return; done=true; pn.removeEventListener("transitionend",h); if(el.classList.contains("on")) el.classList.add("set"); };
+        pn.addEventListener("transitionend",h); setTimeout(fin,700); }catch(e){} };
     const stop=()=>{ clearTimeout(tm); tm=0; p=null; };
     const moved=q=>Math.abs(sy()-q.y0)>=2;
     /* v46.25: касание, которое открыло или закрыло шторку / карточку матча / модалку, не должно оставлять круг поверх выезжающего экрана */
@@ -4707,10 +4716,10 @@ const EXC=(()=>{
       paint(false); const p=$(".m38p",el); p.scrollTop=0;
       el.setAttribute("aria-hidden","false"); el.classList.add("on"); isOpen=true;
       document.documentElement.dataset.sheet="1"; document.body.style.overflow="hidden";   /* тот же флаг, что у шторки: тяжёлые фоновые эффекты на паузе */
-      requestAnimationFrame(()=>requestAnimationFrame(()=>{ try{ haptic("light"); }catch(e){} })); setTimeout(()=>{ try{ $(".m38x",el).focus({preventScroll:true}); }catch(e){} },480);
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{ try{ haptic("light"); }catch(e){} })); if(window.__settle46) window.__settle46(el,p); try{ if(matchMedia("(pointer:fine)").matches) setTimeout(()=>{ try{ $(".m38x",el).focus({preventScroll:true}); }catch(e){} },480); }catch(e){}
     }
     function close(){
-      if(!isOpen) return; isOpen=false; el.classList.remove("on"); el.setAttribute("aria-hidden","true");
+      if(!isOpen) return; isOpen=false; el.classList.remove("set"); el.classList.remove("on"); el.setAttribute("aria-hidden","true");
       if(!document.querySelector("#m39.on")){ delete document.documentElement.dataset.sheet; document.body.style.overflow=""; }
       try{ prev&&prev.focus&&prev.focus({preventScroll:true}); }catch(e){}
     }
@@ -4797,7 +4806,12 @@ const EXC=(()=>{
       <div class="wl39"><i class="w" style="flex:${s.w}"></i><i class="d" style="flex:${s.d}"></i><i class="l" style="flex:${s.l}"></i></div>
       <div class="chips"><i>голы<b class="num">${s.gf.toFixed(1)} : ${s.ga.toFixed(1)}</b></i><i>обе забили<b class="num">${s.btts}%</b></i><i>ТБ 2.5<b class="num">${s.o25}%</b></i></div></button>`;
   }
+  /* v46.28: короткие понятные названия сценариев (ключи — из v39_dna.py: sim, press, pressed, red_own, red_opp) */
+  const SCN46={ press:"Больше ударов", pressed:"Меньше ударов", red_own:"Своя красная карточка", red_opp:"Красная у соперника" };
+  function retitleScenarios(d){ try{ for(const side of ["home","away"]){ const t=d&&d[side]; if(!t||!t.sc) continue; for(const s of t.sc){
+      if(s.k==="sim") s.title=/гост/i.test(s.title)?"Равный соперник · в гостях":"Равный соперник · дома"; else if(SCN46[s.k]) s.title=SCN46[s.k]; } } }catch(e){} }
   function dnaHtml(m,d){
+    retitleScenarios(d);
     const blk=(side,name)=>{ const t=d[side==="h"?"home":"away"]; if(!t.sc.length) return `<div class="dtm"><div class="dth"><b>${esc(name)}</b></div><div class="dno">Мало данных для анализа</div></div>`;
       return `<div class="dtm"><div class="dth"><b>${esc(name)}</b><span>${t.n} ${ru(t.n)} в базе${d.elo&&d.elo[side==="h"?"home":"away"]?" · Elo "+d.elo[side==="h"?"home":"away"]:""}</span></div>
         <div class="dlead">${lead(name,t.sc.find(s=>s.k==="sim")||t.sc[0])}</div>${t.sc.map((s,i)=>scRow(s,side,i)).join("")}</div>`; };
@@ -4821,7 +4835,7 @@ const EXC=(()=>{
     function open(html,src,after){
       if(!el) build(); const p=$(".m39p",el);
       const show=()=>{ $(".m39b",el).innerHTML=html; p.scrollTop=0; el.setAttribute("aria-hidden","false"); el.classList.add("on"); isOpen=true;
-        root.dataset.sheet="1"; document.body.style.overflow="hidden"; if(after) after($(".m39b",el)); requestAnimationFrame(()=>requestAnimationFrame(()=>{ try{ haptic("light"); }catch(e){} })); setTimeout(()=>{ try{ $(".m39x",el).focus({preventScroll:true}); }catch(e){} },480); };
+        root.dataset.sheet="1"; document.body.style.overflow="hidden"; if(after) after($(".m39b",el)); requestAnimationFrame(()=>requestAnimationFrame(()=>{ try{ haptic("light"); }catch(e){} })); if(window.__settle46) window.__settle46(el,p); try{ if(matchMedia("(pointer:fine)").matches) setTimeout(()=>{ try{ $(".m39x",el).focus({preventScroll:true}); }catch(e){} },480); }catch(e){} };
       prev=document.activeElement;
       if(src&&canVT()){
         /* карточка «перетекает» в модалку: общее имя у источника (до) и панели (после) */
@@ -4832,7 +4846,7 @@ const EXC=(()=>{
       show();
     }
     function close(){
-      if(!isOpen) return; isOpen=false; el.classList.remove("on"); el.setAttribute("aria-hidden","true");
+      if(!isOpen) return; isOpen=false; el.classList.remove("set"); el.classList.remove("on"); el.setAttribute("aria-hidden","true");
       if(!(window.M38&&M38.isOpen())){ delete root.dataset.sheet; document.body.style.overflow=""; }
       try{ prev&&prev.focus&&prev.focus({preventScroll:true}); }catch(e){}
     }
@@ -6449,7 +6463,7 @@ function afterList(el){
     if(!box){ box=D.createElement("div"); box.id="pulse46"; el.parentNode.insertBefore(box,el); }
     const keep=(fn)=>{ const h0=box.offsetHeight+(D.getElementById("yd46box")||{offsetHeight:0}).offsetHeight, y0=scrollY; fn(); if(y0>10){ const d=box.offsetHeight+(D.getElementById("yd46box")||{offsetHeight:0}).offsetHeight-h0; if(d) scrollBy(0,d); } };
     const h=pulseHtml(); if(box.__h!==h) keep(()=>{ box.__h=h; box.innerHTML=h; });
-    if(!D.getElementById("ver46")){ const v=D.createElement("div"); v.id="ver46"; v.textContent="версия интерфейса v46.27"; el.parentNode.appendChild(v); }
+    if(!D.getElementById("ver46")){ const v=D.createElement("div"); v.id="ver46"; v.textContent="версия интерфейса v46.28"; el.parentNode.appendChild(v); }
     let yb=D.getElementById("yd46box");
     if(!yb){ yb=D.createElement("div"); yb.id="yd46box"; el.parentNode.insertBefore(yb,el); }
     const show=!!dayItems();
