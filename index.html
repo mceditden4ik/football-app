@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="fb-static" content="1">
-<meta name="build" content="v46.28">
+<meta name="build" content="v46.29">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Football Value</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2082,6 +2082,12 @@ html:root .m38p,html:root .m39p{width:100%;max-width:none;height:100vh;height:10
 html:root #m38.on .m38p,html:root #m39.on .m39p{transform:translate3d(0,0,0);will-change:transform;-webkit-backface-visibility:hidden;backface-visibility:hidden}
 /* после окончания выезда под шторкой включается сплошной фон (запасной непрозрачный слой) */
 html:root #m38.set,html:root #m39.set{background:var(--bg2)}
+/* ═════════ v46.29: скорость ═════════ */
+/* содержимое карточки матча: проявление блоков 0,26 с и шаг 20 мс (было 0,5 с и шаг 45 мс, до ~1 с до полной видимости) */
+#mv40 .view>*{animation-duration:.26s;animation-delay:calc(min(var(--i,0),5)*20ms)}
+#mv40 .rv42,#mv40 .rv43{animation-duration:.26s;animation-delay:calc(min(var(--i,0),5)*20ms)}
+/* шторки выезжают 0,3 с (было 0,42 с) */
+html:root #m39.on .m39p,html:root #m38.on .m38p{transition:transform .3s cubic-bezier(.2,.85,.25,1)}
 /*/V40-CSS*/
 </style>
 </head>
@@ -3144,15 +3150,18 @@ Promise.all([loadFavs(),loadLang()]).then(async()=>{ if(STATIC){ try{ await ensu
       o.frequency.setValueAtTime(f0,t); if(f1!==f0) o.frequency.exponentialRampToValueAtTime(f1,t+d);
       g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(v,t+.008); g.gain.exponentialRampToValueAtTime(.0001,t+d);
       o.connect(g); g.connect(c.destination); o.start(t); o.stop(t+d+.03); }
-    function whoosh(d,v,f0,f1){ const c=C(); if(!c) return; const n=Math.floor(c.sampleRate*d), b=c.createBuffer(1,n,c.sampleRate), a=b.getChannelData(0);
-      for(let i=0;i<n;i++) a[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/n);
+    const WB={};   /* v46.29: буфер шума для «свиста» — один раз на длительность, а не при каждом открытии */
+    function whoosh(d,v,f0,f1){ const c=C(); if(!c) return; const key=d+"|"+c.sampleRate; let b=WB[key]; if(!b){ const n=Math.floor(c.sampleRate*d); b=c.createBuffer(1,n,c.sampleRate); const a=b.getChannelData(0);
+      for(let i=0;i<n;i++) a[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/n); WB[key]=b; }
       const s=c.createBufferSource(), f=c.createBiquadFilter(), g=c.createGain(); s.buffer=b; f.type="bandpass"; f.Q.value=.9; const t=c.currentTime;
       f.frequency.setValueAtTime(f0,t); f.frequency.exponentialRampToValueAtTime(f1,t+d); g.gain.value=v; s.connect(f); f.connect(g); g.connect(c.destination); s.start(t); }
     const lib={tap:()=>tone(1500,950,.05,.03),press:()=>tone(520,820,.13,.04,"triangle"),swipe:()=>whoosh(.17,.05,700,2400),
       ok:()=>[880,1109,1319].forEach((f,i)=>tone(f,f,.24,.035,"sine",i*.075)),edge:()=>tone(170,110,.09,.05),open:()=>whoosh(.24,.06,350,1900),close:()=>whoosh(.2,.045,1900,420),err:()=>tone(300,190,.18,.04,"square")};
-    return {play(k){ if(!on()) return; const n=performance.now(); if(k==="tap"&&n-lastT<45) return; lastT=n; try{ (lib[k]||lib.tap)(); }catch(e){} }, unlock(){ if(on()) C(); }};
+    return {play(k){ if(!on()) return; const n=performance.now(); if(k==="tap"&&n-lastT<45) return; lastT=n; try{ (lib[k]||lib.tap)(); }catch(e){} }, unlock(){ if(on()) C(); }, warm(){ if(on()&&!ctx){ try{ ctx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } }};
   })();
   document.addEventListener("pointerdown",()=>Snd.unlock(),{once:true,passive:true});
+  /* v46.29: создание AudioContext стоит десятки мс — делаем это в простое после загрузки, а не на первом касании */
+  setTimeout(()=>{ try{ (window.requestIdleCallback||function(f){ setTimeout(f,0); })(()=>{ try{ Snd.warm(); }catch(e){} }); }catch(e){} },2500);
   window.Snd=Snd;
   /* ── тактильный отклик ── */
   const HK={tap:["s"],light:["i","light"],medium:["i","medium"],rigid:["i","rigid"],soft:["i","soft"],ok:["n","success"],warn:["n","warning"],err:["n","error"]};
@@ -4807,9 +4816,11 @@ const EXC=(()=>{
       <div class="chips"><i>голы<b class="num">${s.gf.toFixed(1)} : ${s.ga.toFixed(1)}</b></i><i>обе забили<b class="num">${s.btts}%</b></i><i>ТБ 2.5<b class="num">${s.o25}%</b></i></div></button>`;
   }
   /* v46.28: короткие понятные названия сценариев (ключи — из v39_dna.py: sim, press, pressed, red_own, red_opp) */
-  const SCN46={ press:"Больше ударов", pressed:"Меньше ударов", red_own:"Своя красная карточка", red_opp:"Красная у соперника" };
+  const SCN46={ press:"Команда бьёт по воротам чаще", pressed:"Соперник бьёт по воротам чаще", red_own:"У команды была красная карточка", red_opp:"У соперника была красная карточка" };
   function retitleScenarios(d){ try{ for(const side of ["home","away"]){ const t=d&&d[side]; if(!t||!t.sc) continue; for(const s of t.sc){
-      if(s.k==="sim") s.title=/гост/i.test(s.title)?"Равный соперник · в гостях":"Равный соперник · дома"; else if(SCN46[s.k]) s.title=SCN46[s.k]; } } }catch(e){} }
+      if(s.k==="sim"){ s.title=/гост|выезд/i.test(s.title)?"Выездные игры против равных соперников":"Домашние игры против равных соперников";
+        if(typeof s.sub==="string") s.sub=s.sub.replace(/^соперники Elo\s*/,"соперники такой же силы (рейтинг Elo ")+(/^соперники Elo/.test(s.sub)?")":""); }
+      else if(SCN46[s.k]) s.title=SCN46[s.k]; } } }catch(e){} }
   function dnaHtml(m,d){
     retitleScenarios(d);
     const blk=(side,name)=>{ const t=d[side==="h"?"home":"away"]; if(!t.sc.length) return `<div class="dtm"><div class="dth"><b>${esc(name)}</b></div><div class="dno">Мало данных для анализа</div></div>`;
@@ -5151,7 +5162,7 @@ const EXC=(()=>{
     else kf=[{transform:"translate3d(0,28px,0) scale(.97)",opacity:0},{transform:"none",opacity:1}];
     if(rev) kf.reverse();
     if(!ov.animate||RM()){ done(); return; }
-    const a=ov.animate(kf,{duration:rev?320:480,easing:rev?"cubic-bezier(.65,0,.35,1)":EASE,fill:"both"}); a.onfinish=()=>{ try{ a.cancel(); }catch(e){} done(); }; a.oncancel=()=>{}; };
+    const a=ov.animate(kf,{duration:rev?260:340,easing:rev?"cubic-bezier(.65,0,.35,1)":EASE,fill:"both"}); a.onfinish=()=>{ try{ a.cancel(); }catch(e){} done(); }; a.oncancel=()=>{}; };
 
   openMatch=function(id){
     if(state.detail===id&&isOpen) return;
@@ -6463,7 +6474,7 @@ function afterList(el){
     if(!box){ box=D.createElement("div"); box.id="pulse46"; el.parentNode.insertBefore(box,el); }
     const keep=(fn)=>{ const h0=box.offsetHeight+(D.getElementById("yd46box")||{offsetHeight:0}).offsetHeight, y0=scrollY; fn(); if(y0>10){ const d=box.offsetHeight+(D.getElementById("yd46box")||{offsetHeight:0}).offsetHeight-h0; if(d) scrollBy(0,d); } };
     const h=pulseHtml(); if(box.__h!==h) keep(()=>{ box.__h=h; box.innerHTML=h; });
-    if(!D.getElementById("ver46")){ const v=D.createElement("div"); v.id="ver46"; v.textContent="версия интерфейса v46.28"; el.parentNode.appendChild(v); }
+    if(!D.getElementById("ver46")){ const v=D.createElement("div"); v.id="ver46"; v.textContent="версия интерфейса v46.29"; el.parentNode.appendChild(v); }
     let yb=D.getElementById("yd46box");
     if(!yb){ yb=D.createElement("div"); yb.id="yd46box"; el.parentNode.insertBefore(yb,el); }
     const show=!!dayItems();
